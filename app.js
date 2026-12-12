@@ -513,10 +513,39 @@
     previewTotal();
   }
   // All fields remain in the same form, including collapsed ranks and draft values.
+  const invalidMessage = get('exam-invalid');
+  function clearInvalid() {
+    const field = form.querySelector('[aria-describedby="exam-invalid"]');
+    field?.removeAttribute('aria-invalid');
+    field?.removeAttribute('aria-describedby');
+    invalidMessage.textContent = '';
+  }
   form.addEventListener('invalid', event => {
-    if (event.target.closest('.subject-ranks')) showRanks(true);
-    if (event.target.name.endsWith('-max')) showMax(true);
+    const field = event.target;
+    if (mobileLayout.matches) {
+      // Keep constraint validation, suppress the second WebKit scroll and floating bubble.
+      event.preventDefault();
+      if (field !== form.querySelector('input:invalid, select:invalid, textarea:invalid')) return;
+    }
+    if (field.closest('.subject-ranks')) showRanks(true);
+    if (field.name.endsWith('-max')) showMax(true);
+    if (!mobileLayout.matches) return;
+    clearInvalid();
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', 'exam-invalid');
+    const caption = field.closest('label')?.querySelector('span')?.textContent || '';
+    const subject = field.closest('fieldset')?.querySelector('legend')?.textContent || '';
+    invalidMessage.textContent = field.name === 'name' ? '请填写考试名称。' :
+      field.name === 'date' ? '请填写有效的考试日期。' : subject + caption + ' · ' + field.validationMessage;
+    if (field.name === 'name') form.querySelector('.exam-scroll').scrollTop = 0;
+    pwa.focusEntry(field);
   }, true);
+  function checkCorrection() {
+    const field = form.querySelector('[aria-invalid="true"]');
+    if (field?.validity.valid) clearInvalid();
+  }
+  form.addEventListener('input', checkCorrection);
+  form.addEventListener('change', checkCorrection);
   let lastEntry = null;
   let composing = false;
   const entryTools = get('entry-tools');
@@ -538,8 +567,8 @@
     const { fields, index } = entrySequence(lastEntry);
     if (index < 0) return;
     const next = fields[index + direction];
-    if (next) next.focus({ preventScroll: document.documentElement.classList.contains('keyboard-open') });
-    else lastEntry.blur();
+    if (next) pwa.focusEntry(next);
+    else if (direction > 0) lastEntry.blur();
   }
   form.addEventListener('compositionstart', () => { composing = true; });
   form.addEventListener('compositionend', () => { composing = false; });
@@ -600,6 +629,8 @@
     get('exam-fields').querySelector('.basic-fields').insertAdjacentHTML('afterend', `<div class="form-grid basic-fields record-settings">${select('trust','成绩可信度',item.trust,confidence)}${select('scoring','计分口径',item.scoring,model.scoring)}</div>`);
     get('toggle-max').addEventListener('click', () => showMax(!get('score-list').classList.contains('with-max')));
     get('toggle-ranks').addEventListener('click', () => showRanks(!get('score-list').classList.contains('with-ranks')));
+    clearInvalid();
+    if (mobileLayout.matches) form.elements.namedItem('name').pattern = '.*\\S.*';
     showMax(customMax());
     if (!canEdit()) get('exam-fields').querySelectorAll('input, textarea, select').forEach(input => { input.disabled = true; });
     get('exam-save').disabled = !canEdit();
@@ -645,7 +676,10 @@
     const incomplete = total === null || [...scores.querySelectorAll('input[name$="-raw"],input[name$="-assigned"],input[name$="-max"]')].some(el =>
       el.validity.badInput && !(exam.scoring === 'raw' && el.name.endsWith('-assigned')));
     get('exam-preview').textContent = incomplete ? '总分未完整' : `当前总分 ${fmt(total)} / ${fmt(max)}`;
-    get('entry-total').textContent = incomplete ? '总分未完整' : `总分 ${fmt(total)}`;
+    const summary = incomplete ? '总分未完整' : `总分 ${fmt(total)}`;
+    for (const node of [get('entry-total'), get('phone-total')]) {
+      if (node.textContent !== summary) node.textContent = summary;
+    }
   }
   function openDetail(exam) {
     if (!exam) return;
@@ -741,6 +775,7 @@
       ask('载入考试草稿', '草稿将填入当前表单，替换其中对应的输入。成绩只有在通过校验并点击「保存考试」后才会写入。', '载入草稿', () => {
         if (!examDialog.open || state.editBase !== originalForm) return;
         for (const [input, value] of entries) input.value = value;
+        clearInvalid();
         showMax(customMax());
         showRanks(false);
         get('form-error').textContent = '';
@@ -1009,7 +1044,12 @@
       }
     } catch (error) {
       const output = get('form-error');
-      if (examDialog.open) { output.textContent = error.message; output.focus(); get('exam-draft').hidden = false; }
+      if (examDialog.open) {
+        output.textContent = error.message;
+        get('exam-draft').hidden = false;
+        if (mobileLayout.matches) pwa.focusEntry(output);
+        else output.focus();
+      }
       else toast(error.message, true);
     } finally { examSaving = false; showLockState(); pwa.render(); }
   });

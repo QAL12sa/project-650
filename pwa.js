@@ -134,49 +134,83 @@
     register().catch(() => { status = '离线程序未能准备，请联网后在此重试。'; render(); });
   }
 
-  // Use the visible rectangle, including Safari's pan above an open keyboard.
+  // The modal stays on the layout viewport. Only its scrollport yields to the keyboard.
+  const exam = get('exam-dialog');
+  const area = exam.querySelector('.exam-scroll');
+  const root = document.documentElement;
+  const phone = /iPhone|iPod/i.test(navigator.userAgent);
+  exam.classList.toggle('native-keys', phone);
+
+  function reveal(field, leaveNext = false) {
+    if (!area.contains(field) || !area.clientHeight) return;
+    const bounds = area.getBoundingClientRect();
+    const rect = field.getBoundingClientRect();
+    const view = window.visualViewport;
+    const top = Math.max(bounds.top, view?.offsetTop || 0) + 6;
+    const bottom = Math.min(bounds.bottom, view ? view.offsetTop + view.height : Infinity) - 6;
+    if (bottom <= top) return;
+    if (rect.height > bottom - top && rect.top <= top && rect.bottom >= bottom) return;
+    // Keep the following subject tappable without dismissing the number pad.
+    const row = leaveNext && phone && field.closest('.subject-entry')?.nextElementSibling;
+    const nextBottom = row && row.querySelector('input[name$="-raw"]')?.getBoundingClientRect().bottom;
+    const end = nextBottom && nextBottom - rect.top <= bottom - top ? nextBottom : rect.bottom;
+    const delta = rect.top < top || rect.height > bottom - top ? rect.top - top : Math.max(0, end - bottom);
+    if (Math.abs(delta) >= 1) area.scrollTop += delta;
+  }
+  function focusEntry(field) {
+    // Keep focus inside the initiating gesture, including validation from the bottom of the form.
+    reveal(field, root.classList.contains('keyboard-open'));
+    field.focus({ preventScroll: true });
+  }
   if (window.visualViewport) {
     const viewport = window.visualViewport;
-    const root = document.documentElement;
-    let frame;
-    let blurTimer;
     const tools = get('entry-tools');
+    let frame = 0;
+    let previousField, previousHeight, previousTop;
     function updateViewport() {
+      frame = 0;
       const field = document.activeElement;
       const editing = field?.matches('textarea, input[type=text], input[type=number], input:not([type])');
-      const toolbarFocused = tools.contains(field) && root.classList.contains('keyboard-open');
-      const inset = (editing || toolbarFocused) && Math.abs(viewport.scale - 1) < .02 ? Math.max(0, innerHeight - viewport.height) : 0;
-      root.classList.toggle('keyboard-open', inset > 90);
-      root.classList.toggle('short-keyboard', inset > 90 && viewport.height < 280);
-      root.style.setProperty('--keyboard-inset', inset + 'px');
-      root.style.setProperty('--visible-height', viewport.height + 'px');
-      root.style.setProperty('--visible-top', viewport.offsetTop + 'px');
-      if (!editing || inset <= 90) return;
-      const area = field.closest('.exam-scroll');
-      const bounds = area?.getBoundingClientRect();
-      const top = Math.max(bounds?.top ?? 0, viewport.offsetTop) + 6;
-      const bottom = Math.min(bounds?.bottom ?? Infinity, viewport.offsetTop + viewport.height) - 6;
+      const inExam = exam.open && !!area.clientHeight;
+      const wasOpen = root.classList.contains('keyboard-open');
+      // A field-to-field blur is not a keyboard close on iOS. Follow the actual occlusion.
+      const tracking = editing || (wasOpen && (tools.contains(field) || (phone && inExam)));
+      const zoomed = Math.abs(viewport.scale - 1) >= .02;
+      const inset = tracking && !zoomed ? Math.max(0, innerHeight - viewport.height) : 0;
+      const open = inset > 90;
+      const height = Math.round(viewport.height);
+      const top = Math.max(0, Math.round(viewport.offsetTop));
+      const changed = field !== previousField || height !== previousHeight || top !== previousTop || wasOpen !== open;
+      const needsRoom = field !== previousField || !wasOpen || height + top < previousHeight + previousTop;
+      previousField = field;
+      previousHeight = height;
+      previousTop = top;
+      root.classList.toggle('keyboard-open', open);
+      root.classList.toggle('short-keyboard', open && height < 280);
+      root.style.setProperty('--keyboard-inset', Math.round(inset) + 'px');
+      root.style.setProperty('--visible-height', height + 'px');
+      if (inExam) {
+        // A transient pan can put the visual bottom beyond the layout viewport.
+        exam.style.setProperty('--exam-bottom', Math.min(innerHeight, height + top) + 'px');
+        if (open && editing && changed) reveal(field, needsRoom);
+        return;
+      }
+      if (!editing || !open) return;
       const rect = field.getBoundingClientRect();
-      // A tall textarea owns its inner scroll. Avoid pulling its top edge back on every viewport scroll.
-      if (field.matches('textarea') && rect.height > bottom - top && rect.top <= top && rect.bottom >= bottom) return;
-      const offset = rect.top < top || rect.height > bottom - top ? rect.top - top : Math.max(0, rect.bottom - bottom);
-      if (Math.abs(offset) < 1) return;
-      if (area) area.scrollTop += offset;
-      else window.scrollBy(0, offset);
+      const bottom = top + height - 6;
+      if (field.matches('textarea') && rect.top <= top + 6 && rect.bottom >= bottom) return;
+      const offset = rect.top < top + 6 || rect.height > height - 12 ? rect.top - top - 6 : Math.max(0, rect.bottom - bottom);
+      if (Math.abs(offset) >= 1) window.scrollBy(0, offset);
     }
     const resize = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(updateViewport);
+      if (!frame) frame = requestAnimationFrame(updateViewport);
     };
     viewport.addEventListener('resize', resize);
     viewport.addEventListener('scroll', resize);
-    document.addEventListener('focusin', () => { clearTimeout(blurTimer); resize(); });
-    document.addEventListener('focusout', () => {
-      // Keep the toolbar mounted across the short blur between a touch and its click.
-      clearTimeout(blurTimer);
-      blurTimer = setTimeout(resize, 150);
-    });
+    document.addEventListener('focusin', resize);
+    document.addEventListener('focusout', resize);
+    exam.addEventListener('close', resize);
     resize();
   }
-  window.Project650Pwa = { appleMobile, render, guard: callback => { updateGuard = callback; render(); } };
+  window.Project650Pwa = { appleMobile, render, focusEntry, guard: callback => { updateGuard = callback; render(); } };
 })();

@@ -386,11 +386,12 @@ dialog::backdrop { background: #07112799; }
 
 /* V0.3.2 · 同一份表单和表格供两套布局使用，切换方向不重建控件。 */
 .exam-scroll, .subject-ranks { display: contents; }
-#entry-tools, #toggle-ranks, #toggle-max, .cell-label, .score-labels, .subject-name { display: none; }
+#phone-total, #exam-invalid:empty, #entry-tools, #toggle-ranks, #toggle-max, .cell-label, .score-labels, .subject-name { display: none; }
 @media (max-width: 800px), (max-width: 950px) and (max-height: 550px), (pointer: coarse) and (max-width: 1024px) {
   :root { --radius: 14px; --edge: clamp(10px,3.2vw,18px); --dock: calc(61px + var(--safe-bottom)); }
   html { scroll-padding-block: 12px calc(var(--dock) + 10px); -webkit-text-size-adjust: 100%; }
   html:has(dialog[open]) { overflow: hidden; }
+  html:has(#exam-dialog[open]) { overscroll-behavior: none; scroll-padding: 0; }
   main { padding: 10px max(var(--edge),var(--safe-right)) calc(var(--dock) + 14px) max(var(--edge),var(--safe-left)); animation: none; }
   .topbar { padding-inline: max(8px,var(--safe-left)) max(var(--edge),var(--safe-right)); }
   .crumb-base, .crumb-divider { display: none; }
@@ -533,7 +534,15 @@ dialog::backdrop { background: #07112799; }
     height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; overflow: hidden;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
+  #exam-dialog { position: fixed; overflow: clip; box-shadow: none; }
+  #exam-dialog::backdrop { background: var(--surface, #fff); }
+  :root[data-theme="dark"] #exam-dialog::backdrop { background: var(--surface, #192136); }
   #exam-form { height: 100%; max-height: none; }
+  #exam-invalid:not(:empty) {
+    margin: 0; background: var(--surface-soft); color: var(--danger); font-size: .84rem;
+    padding: 4px var(--edge); flex: none; max-height: 3.6em; overflow-y: auto;
+  }
+  #exam-fields [aria-invalid="true"] { border-color: var(--danger); }
   .dialog-head, .dialog-foot { flex: none; padding: 6px var(--edge); gap: 6px; }
   .dialog-head h2 { font-size: 1.1rem; }
   .dialog-head p { font-size: .78rem; }
@@ -542,7 +551,7 @@ dialog::backdrop { background: #07112799; }
   #detail-actions:empty { display: none; }
   #detail-actions .button { width: 100%; }
   .dialog-body, .exam-scroll { min-height: 0; overscroll-behavior: contain; padding: 10px var(--edge); }
-  .exam-scroll { position: relative; display: block; flex: 1; overflow-y: auto; scroll-padding-block: 10px; }
+  .exam-scroll { position: relative; display: block; flex: 1; overflow-y: auto; overflow-anchor: none; scroll-padding-block: 10px; }
   #exam-fields { overflow: visible; padding: 0; }
   .exam-recovery { padding: 10px 0 0; margin-top: 10px; }
   .exam-recovery .button { flex: 1 1 auto; }
@@ -579,9 +588,11 @@ dialog::backdrop { background: #07112799; }
   .subject-entry:focus-within .subject-name { color: var(--accent); }
   .keyboard-open .mobile-nav, .keyboard-open #exam-form .dialog-foot { display: none; }
   .keyboard-open .plan-save { position: static; }
-  .keyboard-open main { padding-bottom: calc(20px + var(--keyboard-inset)); }
+  .keyboard-open:not(:has(#exam-dialog[open])) main { padding-bottom: calc(20px + var(--keyboard-inset)); }
   .keyboard-open #toast { bottom: calc(10px + var(--keyboard-inset)); }
-  .keyboard-open #exam-dialog { top: var(--visible-top); bottom: auto; height: var(--visible-height); padding-bottom: 0; }
+  /* Do not translate or shrink the top-layer dialog while iOS animates the keyboard. */
+  .keyboard-open #exam-dialog { padding-bottom: 0; }
+  .keyboard-open #exam-form { max-height: max(0px, calc(var(--exam-bottom, 100vh) - var(--safe-top))); }
   .keyboard-open #entry-tools { display: flex; align-items: center; padding-inline: 4px; border-top: 1px solid var(--line); background: var(--surface-soft); }
   .keyboard-open #entry-tools button { padding-inline: 8px; flex: none; }
   .entry-summary { display: grid; flex: 1; min-width: 0; text-align: center; font-size: .76rem; line-height: 1.35; }
@@ -590,6 +601,12 @@ dialog::backdrop { background: #07112799; }
   #exam-fields textarea { max-height: max(80px, calc(var(--visible-height, 100vh) - 136px)); }
   .short-keyboard #exam-fields textarea { max-height: max(60px, calc(var(--visible-height) - 68px)); }
   .short-keyboard #exam-form .dialog-head { display: none; }
+  /* iPhone supplies previous, next and done. Keep the live score in the existing header. */
+  .keyboard-open .native-keys #entry-tools { display: none; }
+  .keyboard-open .native-keys #phone-total { display: block; margin-left: auto; color: var(--accent); font-size: .84rem; font-variant-numeric: tabular-nums; }
+  .short-keyboard .native-keys #exam-form .dialog-head { display: flex; padding-block: 0; }
+  .short-keyboard .native-keys #exam-form .dialog-head p { display: none; }
+  .short-keyboard .native-keys #exam-fields textarea { max-height: max(44px, calc(var(--visible-height) - var(--safe-top) - 96px)); }
 }
 @media (max-width: 675px) {
   .dashboard-grid, .dashboard-grid.equal { grid-template-columns: minmax(0,1fr); gap: 0; }
