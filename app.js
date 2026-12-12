@@ -13,6 +13,8 @@
   const examDialog = get('exam-dialog');
   const confirmDialog = get('confirm-dialog');
   const drawer = get('detail-drawer');
+  const moreMenu = get('more-menu');
+  const moreToggle = get('more-toggle');
   const fileDialog = get('file-dialog');
   const pages = { dashboard: '首页概览', exams: '考试管理', analysis: '成绩分析', compare: '历史对比', goals: '目标管理', archive: '成长档案', settings: '设置中心' };
   const state = { page: '', from: '', to: '', filter: 'all', subject: 'total', rank: 'total', older: null, newer: null, editing: null, recoveryFile: [], cleanups: [], goalDirty: false, goalBase: null };
@@ -38,7 +40,7 @@
   const sampleName = exam => `${escape(exam.name)}${sampleBadge(exam)}`;
   const detailLink = exam => `<button class="text-button" type="button" data-action="detail" data-id="${escape(exam.id)}">${escape(exam.name)}</button>`;
   const labelFor = id => id === 'total' ? '总分' : subjects.find(s => s.id === id).label;
-  const table = (head, rows) => `<div class="table-scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr>${head.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((cell, i) => i === 0 ? `<th scope="row">${cell}</th>` : `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = (head, rows, layout = '') => `<div class="table-scroll ${layout}" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr>${head.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((cell, i) => i === 0 ? `<th scope="row">${cell}</th>` : cell === null ? '<td class="not-applicable"></td>' : `<td><span class="cell-label" aria-hidden="true">${escape(head[i])}</span>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const summary = (label, value, note = '', style = '') => `<article class="card metric"><h2>${label}</h2><div class="metric-value ${style}">${value}</div><p>${note}</p></article>`;
   const panel = (name, sub, content, classes = '') => `<section class="card panel ${classes}"><header class="panel-head"><div><h2>${name}</h2>${sub ? `<p>${sub}</p>` : ''}</div></header>${content}</section>`;
   const heading = (title, sub, action = '') => `<div class="page-heading"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -167,7 +169,8 @@
     get('exam-lock-status').textContent = checkingLock ? '正在检测写入权限，表单内容会保留。' : !writable ? '当前只读。可重新检测写入权限，或导出草稿。' : '';
   }
   const withPoint = (current, reason, deletedId = null) => current.data ? [model.point(current.data, reason, deletedId), ...current.history] : current.history;
-  function ask(title, message, label, callback) {
+  function ask(title, message, label, callback, cancelLabel = '取消') {
+    get('confirm-cancel').textContent = cancelLabel;
     get('confirm-title').textContent = title;
     get('confirm-text').textContent = message;
     get('confirm-action').textContent = label;
@@ -258,7 +261,7 @@
       e.date, `<strong>${fmt(model.total(e))}</strong> <span class="muted">/ ${fmt(model.maxTotal(e))}</span>`, model.scoring[e.scoring], rankText(e.classRank, e.classSize), rankText(e.gradeRank, e.gradeSize),
       `<div class="row-actions"><button class="button small" type="button" data-action="edit" data-id="${escape(e.id)}">${canEdit() ? '编辑' : '查看'}</button>${canEdit() ? `<button class="button small danger-text" type="button" data-action="delete" data-id="${escape(e.id)}" aria-label="删除 ${escape(e.name)}">删除</button>` : ''}</div>`
     ]);
-    const examTable = exams.length ? table(['考试名称', '考试日期', '总分 / 满分', '计分口径', '班级排名', '年级排名', '操作'], rows) : empty(all.length ? '此范围没有考试记录。' : '还没有考试记录。', canEdit() && !all.length ? action('add', '新增第一场考试', 'primary') : '');
+    const examTable = exams.length ? table(['考试名称', '考试日期', '总分 / 满分', '计分口径', '班级排名', '年级排名', '操作'], rows, 'exam-cards') : empty(all.length ? '此范围没有考试记录。' : '还没有考试记录。', canEdit() && !all.length ? action('add', '新增第一场考试', 'primary') : '');
     const undoBanner = undo ? `<div class="banner"><div>最近删除的考试仍可恢复。</div><button type="button" class="button quiet" data-action="undo" data-id="${escape(undo.id)}">撤销删除</button></div>` : '';
     const bulk = pending ? `<div class="bulk-actions"><label><input type="checkbox" id="select-pending"> 选中本页待核实</label>${action('verify', '批量核实')}</div>` : '';
     return `${heading('考试管理', '录入成绩、排名和每场考试的复盘。')}${banner()}${undoBanner}${filterBar(exams)}${panel('考试记录', `显示 ${exams.length} / ${all.length} 场`, bulk + examTable)}`;
@@ -301,7 +304,7 @@
     });
     const scoreRows = filtered.map(e => [`${detailLink(e)}${sampleBadge(e)}`, e.date, `${fmt(valueFor(e, selection))} / ${fmt(maxFor(e, selection))} · ${model.scoring[e.scoring]}`, percent(model.rate(valueFor(e, selection), maxFor(e, selection)))]);
     const rankRows = filtered.map((e, i) => [sampleName(e), e.date, rankText(series[0].values[i], e.classSize), rankText(series[1].values[i], e.gradeSize), percent(percentages[i])]);
-    return `${heading('成绩分析', '查看分数和排名的变化，可按考试日期筛选。')}${banner()}${filter}<div class="section-control"><h2>分数分析</h2>${subjectSelect('analysis-subject', '分数科目', state.subject)}</div>${stats}${panel(`${labelFor(selection)}成绩趋势`, mixed ? '各场满分口径不同，按得分率比较。' : '分数采用各科计入总分的成绩。', scorePlot + (filtered.length ? details('查看成绩数据', table(['考试', '日期', '分数 / 满分', '得分率'], scoreRows)) : ''))}${panel('各科进步幅度', '比较首场与末场有效成绩。满分变化时使用得分率。', table(['科目', '首场成绩', '末场成绩', '变化'], progressRows))}<div class="section-control"><h2>排名分析</h2>${subjectSelect('rank-subject', '排名科目', state.rank)}</div><div class="dashboard-grid equal">${panel('排名变化趋势', '名次越靠前，曲线位置越高。', ranking)}${panel('年级排名百分比', '年级名次 ÷ 年级总人数 × 100%。', percentPlot)}</div>${filtered.length ? panel('排名数据', '', table(['考试', '日期', '班级排名', '年级排名', '年级前百分比'], rankRows)) : ''}`;
+    return `${heading('成绩分析', '查看分数和排名的变化，可按考试日期筛选。')}${banner()}${filter}<div class="section-control"><h2>分数分析</h2>${subjectSelect('analysis-subject', '分数科目', state.subject)}</div>${stats}${panel(`${labelFor(selection)}成绩趋势`, mixed ? '各场满分口径不同，按得分率比较。' : '分数采用各科计入总分的成绩。', scorePlot + (filtered.length ? details('查看成绩数据', table(['考试', '日期', '分数 / 满分', '得分率'], scoreRows)) : ''))}${panel('各科进步幅度', '比较首场与末场有效成绩。满分变化时使用得分率。', table(['科目', '首场成绩', '末场成绩', '变化'], progressRows, 'progress-table'))}<div class="section-control"><h2>排名分析</h2>${subjectSelect('rank-subject', '排名科目', state.rank)}</div><div class="dashboard-grid equal">${panel('排名变化趋势', '名次越靠前，曲线位置越高。', ranking)}${panel('年级排名百分比', '年级名次 ÷ 年级总人数 × 100%。', percentPlot)}</div>${filtered.length ? panel('排名数据', '', table(['考试', '日期', '班级排名', '年级排名', '年级前百分比'], rankRows)) : ''}`;
   }
 
   function compare() {
@@ -333,11 +336,11 @@
       return [labelFor(id), rankText(classA, a.classSize), rankText(classB, b.classSize), `<span class="${tone(dc)}">${delta(dc)}</span>`, rankText(gradeA, a.gradeSize), rankText(gradeB, b.gradeSize), `<span class="${tone(dg)}">${delta(dg)}</span>`];
     });
     const basis = `基准 · ${model.scoring[a.scoring]}；对比 · ${model.scoring[b.scoring]}。${model.scale(a)!==model.scale(b) ? ' 两场满分或计分口径不同，分数差仅供查看。' : ''}`;
-    return `${intro}${panel('得分率对比', '得分率按各场考试自己的满分计算。', `<p class="form-note">${basis}</p>` + bars)}${panel('分数明细', '分数与得分率变化均以对比考试减去基准考试。', table(['科目', '基准成绩', '对比成绩', '分数变化', '得分率变化（百分点）'], scoreRows))}${panel('排名明细', '正数表示名次上升。表格同时展示已填写的参考人数。', table(['科目', '基准班排', '对比班排', '上升名次', '基准级排', '对比级排', '上升名次'], rankRows))}`;
+    return `${intro}${panel('得分率对比', '得分率按各场考试自己的满分计算。', `<p class="form-note">${basis}</p>` + bars)}${panel('分数明细', '分数与得分率变化均以对比考试减去基准考试。', table(['科目', '基准成绩', '对比成绩', '分数变化', '得分率变化（百分点）'], scoreRows))}${panel('排名明细', '正数表示名次上升。表格同时展示已填写的参考人数。', table(['科目', '基准班排', '对比班排', '上升名次', '基准级排', '对比级排', '上升名次'], rankRows, 'rank-cards'))}`;
   }
 
   const goalSnapshot = data => ({ goal: data.settings.goal, subjectGoals: data.settings.subjectGoals, plan: data.plan });
-  const goalNumber = (name, label, value, max = model.standardTotal, required = true) => `<label class="field"><span>${label}</span><input name="${name}" type="number" min="0.01" max="${max}" step="0.01" value="${value ?? ''}"${required ? ' required' : ''}></label>`;
+  const goalNumber = (name, label, value, max = model.standardTotal, required = true) => `<label class="field"><span>${label}</span><input name="${name}" type="number" inputmode="decimal" min="0.01" max="${max}" step="0.01" value="${value ?? ''}"${required ? ' required' : ''}></label>`;
   const goalDate = (name, label, value, required = true) => `<label class="field"><span>${label}</span><input name="${name}" type="date" value="${escape(value)}"${required ? ' required' : ''}></label>`;
   const goalName = (name, label, value, required = true) => `<label class="field"><span>${label}</span><input name="${name}" maxlength="100" value="${escape(value)}"${required ? ' required' : ''}></label>`;
   function stageRow(row = { id: model.id(), name: '', score: null, date: '' }) {
@@ -412,7 +415,7 @@
     const growth = insights.growth(data());
     const examNote = exam => exam ? `${detailLink(exam)} · ${exam.date}` : '暂无符合条件的考试';
     const kpis = `<div class="metrics three">${summary('历史最高总分', fmt(growth.peak ? model.total(growth.peak) : null), examNote(growth.peak))}${summary('单次最大进步', delta(growth.improvement?.change, ' 分'), examNote(growth.improvement?.exam), 'positive')}${summary('最佳年级百分比', percent(insights.rankPercent(growth.bestRank)), examNote(growth.bestRank))}</div>`;
-    const highs = table(['科目','历史最高','考试'], growth.subjectHighs.map(({subject, exam})=>[subject.label, points(exam ? model.score(exam, subject) : null), examNote(exam)]));
+    const highs = table(['科目','历史最高','考试'], growth.subjectHighs.map(({subject, exam})=>[subject.label, points(exam ? model.score(exam, subject) : null), examNote(exam)]), 'highs-table');
     const badges = `<div class="achievement-list archive-badges">${growth.badges.map(b => `<div class="${b.exam?'earned':'locked'}"><strong>${b.exam ? '✓' : '○'} ${escape(b.label)}</strong><span>${b.exam ? `首次 · ${examNote(b.exam)}` : '尚未解锁'}</span></div>`).join('')}</div>`;
     const timeline = growth.verified.length ? `<ol class="timeline">${[...growth.verified].reverse().map(exam => {
       const unlocked = growth.badges.filter(b => b.exam?.id === exam.id).map(b => escape(b.label));
@@ -435,7 +438,7 @@
     const recovery = `<div class="setting-row"><div><strong>原始存储</strong><p>遇到损坏时可以下载原始内容，再从可读部分恢复。</p></div><div class="actions">${wire !== null ? action('export-raw', '下载原始数据') : ''}${action('inspect-raw', '打开原始数据文件')}</div><input id="raw-file" type="file" accept=".json,application/json" hidden></div>${originals}${state.recoveryFile.map((entry, index) => `<div class="setting-row"><div><strong>${escape(entry.label)}</strong><p>${fmt(entry.data.exams.length)} 场考试 · 目标 ${fmt(entry.data.settings.goal)} 分</p></div><div class="actions"><button type="button" class="button" data-action="export-candidate" data-index="${index}">导出可读数据</button><button type="button" class="button" data-action="use-raw" data-index="${index}"${canWrite() ? '' : ' disabled'}>预览恢复</button></div></div>`).join('')}`;
     const whole = state.recoveryBundle ? `<div class="setting-row"><div><strong>完整迁移</strong><p>${fmt(state.recoveryBundle.history.length)} 份有效自动恢复点 · ${state.recoveryBundle.backup ? '含手动备份' : '无手动备份'}</p></div><button class="button" type="button" data-action="migrate-raw"${canWrite() ? '' : ' disabled'}>预览完整迁移</button></div>` : '';
     const appPanel = `<div class="setting-row"><div><strong id="pwa-mode"></strong><p id="pwa-status" role="status"></p><p id="pwa-guide"></p><p>本地文件、HTTPS、Safari 标签页和主屏幕 App 可能分别存储数据。换入口时请先导出，再从最终使用的入口导入。</p><p id="pwa-persistence" role="status"></p></div><div class="actions"><button class="button" type="button" id="pwa-install" hidden>安装应用</button><button class="button" type="button" id="pwa-retain" hidden>申请持久存储</button><button class="button" type="button" id="pwa-repair" hidden>修复程序缓存</button></div></div>`;
-    return `${heading('设置中心', '管理外观、本地数据和备份。')}${banner()}<div class="dashboard-grid settings-grid">${panel('学习目标', '在目标管理编辑和保存目标。', '<a class="button quiet" href="#goals">打开目标管理</a>')}${panel('外观主题', '', themes)}</div>${panel('数据导入与备份', '自动恢复点最多三份。达到数量或容量上限时，成功写入后会提示移出的最早恢复点。', usage + backups)}${panel('损坏数据恢复', '手动备份和隔离原件不会因容量整理被删除。删除隔离原件前请独立导出。', whole + recovery)}${panel('安装与离线', '', appPanel + '<p class="form-note"><a class="text-button" href="./repair.html">打开独立程序修复页</a>。请勿清除网站数据来修复程序缓存。</p>')}`;
+    return `${heading('设置中心', `管理外观、本地数据和备份 · ${document.querySelector('.version').textContent}`)}${banner()}<div class="dashboard-grid settings-grid">${panel('学习目标', '在目标管理编辑和保存目标。', '<a class="button quiet" href="#goals">打开目标管理</a>')}${panel('外观主题', '', themes)}</div>${panel('数据导入与备份', '自动恢复点最多三份。达到数量或容量上限时，成功写入后会提示移出的最早恢复点。', usage + backups)}${panel('损坏数据恢复', '手动备份和隔离原件不会因容量整理被删除。删除隔离原件前请独立导出。', whole + recovery)}${panel('安装与离线', '', appPanel + '<p class="form-note"><a class="text-button" href="./repair.html">打开独立程序修复页</a>。请勿清除网站数据来修复程序缓存。</p>')}`;
   }
 
   const renderers = { dashboard, exams: examList, analysis, compare, goals, archive, settings };
@@ -462,6 +465,7 @@
       if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    moreToggle.classList.toggle('is-current', !!moreMenu.querySelector('[aria-current="page"]'));
     const messages = [storageError, ...envelope.issues].filter(Boolean);
     if (envelope.unsupported) messages.push('当前存储使用了不支持的数据版本。本页只读，请用支持该版本的网站打开。');
     else if (!envelope.data && !storageError) messages.push('当前数据暂不可用。可从可读的备份或原始文件恢复。');
@@ -488,29 +492,124 @@
   }
 
   function numericField(name, label, value, { min = 0, max = 10000, step = '0.01', required = false } = {}) {
-    return `<label class="field"><span>${label}</span><input type="number" name="${name}" value="${value ?? ''}" min="${min}" max="${max}" step="${step}"${required ? ' required' : ''} placeholder="留空"></label>`;
+    return `<label class="field"><span>${label}</span><input type="number" inputmode="${step === 1 ? 'numeric' : 'decimal'}" enterkeyhint="next" name="${name}" value="${value ?? ''}" min="${min}" max="${max}" step="${step}"${required ? ' required' : ''} placeholder="留空"></label>`;
   }
+  // Keep this breakpoint in sync with the compact form rules in styles.css.
+  const mobileLayout = matchMedia('(max-width: 800px), (max-width: 950px) and (max-height: 550px), (pointer: coarse) and (max-width: 1024px)');
+  function showRanks(open) {
+    get('score-list').classList.toggle('with-ranks', open);
+    get('toggle-ranks').setAttribute('aria-expanded', String(open));
+    previewTotal();
+  }
+  function customMax() {
+    return subjects.some(s => {
+      const field = form.elements[s.id + '-max'];
+      return field.validity.badInput || (field.value !== '' && Number(field.value) !== s.max);
+    });
+  }
+  function showMax(open) {
+    get('score-list').classList.toggle('with-max', open);
+    get('toggle-max').setAttribute('aria-expanded', String(open));
+    previewTotal();
+  }
+  // All fields remain in the same form, including collapsed ranks and draft values.
+  form.addEventListener('invalid', event => {
+    if (event.target.closest('.subject-ranks')) showRanks(true);
+    if (event.target.name.endsWith('-max')) showMax(true);
+  }, true);
+  let lastEntry = null;
+  let composing = false;
+  const entryTools = get('entry-tools');
+  function entrySequence(input) {
+    const rawOnly = form.elements.scoring.value === 'raw';
+    const fields = [...get('exam-fields').querySelectorAll('input, textarea')].filter(field =>
+      field.offsetWidth && !field.disabled && field.type !== 'date' && (field === input ||
+        (!field.name.endsWith('-max') && !(rawOnly && field.name.endsWith('-assigned')))));
+    return { fields, index: fields.indexOf(input) };
+  }
+  function rememberEntry(field) {
+    if (!field?.matches('input[type=number], input[type=text], textarea') || !get('exam-fields').contains(field)) return;
+    lastEntry = field;
+  }
+  function stepInput(direction) {
+    if (composing || !examDialog.open) return;
+    rememberEntry(document.activeElement);
+    if (!lastEntry?.isConnected) return;
+    const { fields, index } = entrySequence(lastEntry);
+    if (index < 0) return;
+    const next = fields[index + direction];
+    if (next) next.focus({ preventScroll: document.documentElement.classList.contains('keyboard-open') });
+    else lastEntry.blur();
+  }
+  form.addEventListener('compositionstart', () => { composing = true; });
+  form.addEventListener('compositionend', () => { composing = false; });
+  form.addEventListener('focusout', event => {
+    rememberEntry(event.target);
+    composing = false;
+  });
+  form.addEventListener('focusin', event => {
+    const input = event.target;
+    rememberEntry(input);
+    if (input !== lastEntry) return;
+    if (input.closest('.subject-ranks') && !get('score-list').classList.contains('with-ranks')) showRanks(true);
+    if (input.name.endsWith('-max')) showMax(true);
+    const { index, fields } = entrySequence(input);
+    get('entry-prev').disabled = index <= 0;
+    get('entry-next').disabled = index < 0 || index === fields.length - 1;
+    const subject = input.closest('fieldset')?.querySelector('legend').textContent || '';
+    const caption = input.closest('label')?.querySelector('span')?.textContent || '';
+    get('entry-label').textContent = subject + caption.split('（')[0];
+  });
+  form.addEventListener('keydown', event => {
+    if (event.isComposing || composing || event.keyCode === 229 || !mobileLayout.matches) return;
+    if (event.key !== 'Enter' || !event.target.matches('input[type=text], input[type=number]')) return;
+    event.preventDefault();
+    stepInput(1);
+  });
+  // Only click performs an action. Pointer/touch events preserve the editor across iOS focus changes.
+  function keepEntry(event) {
+    if (!event.target.closest('button:enabled')) return;
+    rememberEntry(document.activeElement);
+    if (event.cancelable && event.type !== 'touchstart') event.preventDefault();
+  }
+  if (window.PointerEvent) entryTools.addEventListener('pointerdown', keepEntry);
+  else {
+    entryTools.addEventListener('touchstart', keepEntry, { passive: true });
+    entryTools.addEventListener('mousedown', keepEntry);
+  }
+  get('entry-prev').addEventListener('click', () => stepInput(-1));
+  get('entry-next').addEventListener('click', () => stepInput(1));
+  get('entry-done').addEventListener('click', () => {
+    if (!composing) form.focus({ preventScroll: true });
+  });
   function openExam(item = model.blankExam(), existing = false) {
-    if (!existing && !canEdit()) return;
+    if (examDialog.open || (!existing && !canEdit())) return;
+    lastEntry = null;
+    composing = false;
     state.editing = item;
     state.editBase = { existing, generation: envelope.generation, version: recordVersion(envelope, item.id), openedReadonly: !canEdit() };
     get('exam-dialog-title').textContent = existing ? (canEdit() ? '编辑考试' : '查看考试') : '新增考试';
     const ranks = (prefix, values) => numericField(`${prefix}classRank`, '班级排名', values.classRank, { min: 1, max: 1000000, step: 1 }) + numericField(`${prefix}gradeRank`, '年级排名', values.gradeRank, { min: 1, max: 1000000, step: 1 });
     const rows = subjects.map(s => {
       const row = item.subjects[s.id];
-      return `<fieldset class="subject-entry"><legend>${s.label}</legend><div class="form-grid subject-fields">${numericField(`${s.id}-max`, '满分', row.max, { min: 0.01 })}${numericField(`${s.id}-raw`, s.graded ? '裸分' : '成绩', row.raw)}${s.graded ? numericField(`${s.id}-assigned`, '赋分', row.assigned) : ''}${ranks(`${s.id}-`, row)}</div></fieldset>`;
+      return `<fieldset class="subject-entry"><legend>${s.label}</legend><div class="form-grid subject-fields"><span class="subject-name" aria-hidden="true">${s.label}</span>${numericField(`${s.id}-max`, '满分', row.max, { min: 0.01 })}${numericField(`${s.id}-raw`, s.graded ? '裸分' : '成绩', row.raw)}${s.graded ? numericField(`${s.id}-assigned`, '赋分', row.assigned) : ''}<div class="subject-ranks">${ranks(`${s.id}-`, row)}</div></div></fieldset>`;
     });
-    get('exam-fields').innerHTML = `${item.sample ? '<div class="banner">你正在编辑示例记录。录入自己的成绩请使用「新增考试」。</div>' : ''}<div class="form-grid basic-fields"><label class="field"><span>考试名称</span><input name="name" type="text" maxlength="100" required value="${escape(item.name)}" placeholder="例如：高三第一次月考" autofocus></label><label class="field"><span>考试日期</span><input name="date" type="date" required value="${item.date}"></label></div><h3>科目成绩与排名</h3><p class="form-note">理化生优先计入赋分，赋分留空时计入裸分。留空的满分使用科目默认值。</p><div class="subject-entries">${rows.join('')}</div><h3>总分排名与人数</h3><div class="form-grid total-fields">${ranks('', item)}${numericField('classSize', '班级人数', item.classSize, { min: 1, max: 1000000, step: 1 })}${numericField('gradeSize', '年级人数', item.gradeSize, { min: 1, max: 1000000, step: 1 })}</div><label class="field reflection"><span>考试总结与反思</span><textarea name="notes" maxlength="10000" rows="4" placeholder="记录做得好的地方，以及下次想改进的一件事。">${escape(item.notes)}</textarea></label><p id="form-error" class="form-error" role="alert" tabindex="-1"></p>`;
+    get('exam-fields').innerHTML = `${item.sample ? '<div class="banner">你正在编辑示例记录。录入自己的成绩请使用「新增考试」。</div>' : ''}<div class="form-grid basic-fields"><label class="field"><span>考试名称</span><input name="name" enterkeyhint="next" type="text" maxlength="100" required value="${escape(item.name)}" placeholder="例如：期中考试" ${mobileLayout.matches ? '' : 'autofocus'}></label><label class="field"><span>考试日期</span><input name="date" type="date" required value="${item.date}"></label></div><div class="scores-head"><h3>科目成绩<span class="desktop-rank-label">与排名</span></h3><button type="button" id="toggle-max" aria-expanded="false" aria-controls="score-list" class="button quiet">满分</button><button type="button" id="toggle-ranks" aria-expanded="false" aria-controls="score-list" class="button quiet">展开排名</button></div><p class="form-note" id="scoring-note"></p><div class="subject-entries" id="score-list"><div class="score-labels" aria-hidden="true"><span>科目</span><span>满分</span><span>成绩 / 裸分</span><span>赋分</span></div>${rows.join('')}</div><h3>总分排名与人数</h3><div class="form-grid total-fields">${ranks('', item)}${numericField('classSize', '班级人数', item.classSize, { min: 1, max: 1000000, step: 1 })}${numericField('gradeSize', '年级人数', item.gradeSize, { min: 1, max: 1000000, step: 1 })}</div><label class="field reflection"><span>考试总结与反思</span><textarea name="notes" maxlength="10000" rows="4" placeholder="记录做得好的地方，以及下次想改进的一件事。">${escape(item.notes)}</textarea></label><p id="form-error" class="form-error" role="alert" tabindex="-1"></p>`;
     const select = (name,label,current,values) => `<label class="field"><span>${label}</span><select name="${name}">${Object.entries(values).map(([key,label])=>`<option value="${key}"${key===current?' selected':''}>${label}</option>`).join('')}</select></label>`;
     const confidence = item.sample ? { sample: model.trust.sample } : Object.fromEntries(Object.entries(model.trust).filter(([key])=>key!=='sample'));
     get('exam-fields').querySelector('.basic-fields').insertAdjacentHTML('afterend', `<div class="form-grid basic-fields record-settings">${select('trust','成绩可信度',item.trust,confidence)}${select('scoring','计分口径',item.scoring,model.scoring)}</div>`);
-    previewTotal();
+    get('toggle-max').addEventListener('click', () => showMax(!get('score-list').classList.contains('with-max')));
+    get('toggle-ranks').addEventListener('click', () => showRanks(!get('score-list').classList.contains('with-ranks')));
+    showMax(customMax());
     if (!canEdit()) get('exam-fields').querySelectorAll('input, textarea, select').forEach(input => { input.disabled = true; });
     get('exam-save').disabled = !canEdit();
+    state.editBase.snapshot = examSnapshot();
+    get('exam-dialog-title').autofocus = mobileLayout.matches;
     examDialog.showModal();
     showLockState();
     pwa.render();
     get('exam-fields').scrollTop = 0;
+    form.querySelector('.exam-scroll').scrollTop = 0;
   }
   function readExam() {
     const fields = form.elements;
@@ -521,9 +620,32 @@
   }
   function previewTotal() {
     const exam = readExam();
+    const scores = get('score-list');
+    const rawOnly = exam.scoring === 'raw';
+    if (scores.classList.contains('raw-only') !== rawOnly) {
+      scores.classList.toggle('raw-only', rawOnly);
+      scores.querySelector('.score-labels span:last-child').textContent = rawOnly ? '赋分 · 不计' : '赋分';
+      scores.querySelectorAll('input[name$="-assigned"]').forEach(field => {
+        field.closest('label').querySelector('span').textContent = rawOnly ? '赋分（不计入总分）' : '赋分';
+      });
+    }
+    get('toggle-max').textContent = get('score-list').classList.contains('with-max') ? '收起满分' : customMax() ? '自定满分' : '调整满分';
+    // Reuse native range validation so a hidden rank above the entered class size is also revealed.
+    for (const group of ['class', 'grade']) {
+      const limit = exam[group + 'Size'];
+      const maximum = Number.isInteger(limit) && limit > 0 ? Math.min(1000000, limit) : 1000000;
+      for (const field of form.querySelectorAll('[name$="' + group + 'Rank"]')) field.max = maximum;
+    }
+    const ranked = subjects.filter(s => exam.subjects[s.id].classRank != null || exam.subjects[s.id].gradeRank != null).length;
+    const toggle = get('toggle-ranks');
+    toggle.textContent = toggle.getAttribute('aria-expanded') === 'true' ? '收起排名' : ranked ? `展开排名 · ${ranked} 科` : '展开排名';
+    get('scoring-note').textContent = (exam.scoring === 'raw' ? '仅计裸分。' : '理化生优先计赋分，未填则计裸分。') + '满分留空用默认值。';
     const total = model.total(exam);
     const max = model.maxTotal(exam);
-    get('exam-preview').textContent = total === null ? '六科齐全后计算总分' : `当前总分 ${fmt(total)} / ${fmt(max)}`;
+    const incomplete = total === null || [...scores.querySelectorAll('input[name$="-raw"],input[name$="-assigned"],input[name$="-max"]')].some(el =>
+      el.validity.badInput && !(exam.scoring === 'raw' && el.name.endsWith('-assigned')));
+    get('exam-preview').textContent = incomplete ? '总分未完整' : `当前总分 ${fmt(total)} / ${fmt(max)}`;
+    get('entry-total').textContent = incomplete ? '总分未完整' : `总分 ${fmt(total)}`;
   }
   function openDetail(exam) {
     if (!exam) return;
@@ -531,9 +653,9 @@
     get('detail-sub').textContent = `${exam.date} · ${model.trust[exam.trust]} · ${model.scoring[exam.scoring]}`;
     const rows = subjects.map(s => {
       const value = exam.subjects[s.id];
-      return [s.label, `${fmt(model.score(exam,s))} / ${fmt(value.max)}`, fmt(value.raw), fmt(value.assigned), rankText(value.classRank,exam.classSize), rankText(value.gradeRank,exam.gradeSize)];
+      return [s.label, `${fmt(model.score(exam,s))} / ${fmt(value.max)}`, fmt(value.raw), s.graded ? fmt(value.assigned) : null, rankText(value.classRank,exam.classSize), rankText(value.gradeRank,exam.gradeSize)];
     });
-    get('detail-content').innerHTML = `<div class="detail-metrics">${summary('总分 / 满分',`${fmt(model.total(exam))} / ${fmt(model.maxTotal(exam))}`)}${summary('班级排名',rankText(exam.classRank,exam.classSize))}${summary('年级排名',rankText(exam.gradeRank,exam.gradeSize),`年级前 ${percent(insights.rankPercent(exam))}`)}</div>${panel('科目成绩','',table(['科目','计入 / 满分','原始分','赋分','班排','级排'],rows))}${panel('复盘备注','',`<p class="reflection-text">${exam.notes ? escape(exam.notes) : '暂无备注'}</p>`)}`;
+    get('detail-content').innerHTML = `<div class="detail-metrics">${summary('总分 / 满分',`${fmt(model.total(exam))} / ${fmt(model.maxTotal(exam))}`)}${summary('班级排名',rankText(exam.classRank,exam.classSize))}${summary('年级排名',rankText(exam.gradeRank,exam.gradeSize),`年级前 ${percent(insights.rankPercent(exam))}`)}</div>${panel('科目成绩','',table(['科目','计入 / 满分','原始分','赋分','班排','级排'],rows,'detail-cards'))}${panel('复盘备注','',`<p class="reflection-text">${exam.notes ? escape(exam.notes) : '暂无备注'}</p>`)}`;
     get('detail-actions').innerHTML = canEdit() ? `<button class="button primary" type="button" data-action="edit" data-id="${escape(exam.id)}">编辑考试</button>` : '';
     if (!drawer.open) drawer.showModal();
     get('detail-content').scrollTop = 0;
@@ -619,7 +741,8 @@
       ask('载入考试草稿', '草稿将填入当前表单，替换其中对应的输入。成绩只有在通过校验并点击「保存考试」后才会写入。', '载入草稿', () => {
         if (!examDialog.open || state.editBase !== originalForm) return;
         for (const [input, value] of entries) input.value = value;
-        previewTotal();
+        showMax(customMax());
+        showRanks(false);
         get('form-error').textContent = '';
         get('exam-lock-status').textContent = '草稿已载入，尚未保存。';
       });
@@ -792,34 +915,98 @@
     }, { changeData: true, message: '已恢复删除的考试，其他记录保留。' });
   }
 
+  function closeMore() {
+    if (moreMenu.open) moreMenu.close();
+    moreToggle.setAttribute('aria-expanded', 'false');
+  }
+  moreToggle.addEventListener('click', () => {
+    moreMenu.showModal();
+    moreToggle.setAttribute('aria-expanded', 'true');
+    (moreMenu.querySelector('[aria-current]') ?? moreMenu.querySelector('a')).focus();
+  });
+  get('more-close').addEventListener('click', closeMore);
+  moreMenu.addEventListener('close', () => {
+    if (!moreMenu.open) moreToggle.setAttribute('aria-expanded', 'false');
+  });
+  moreMenu.addEventListener('click', event => {
+    if (event.target !== moreMenu) return;
+    const r = moreMenu.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeMore();
+  });
+  mobileLayout.addEventListener('change', () => { if (!mobileLayout.matches) closeMore(); });
+  function mobileNavigation(event) {
+    const link = event.target.closest('a[data-page]');
+    if (link) closeMore();
+    if (link && link.dataset.page === state.page) {
+      event.preventDefault();
+      window.scrollTo(0, 0);
+      main.focus({ preventScroll: true });
+    }
+  }
+  document.querySelector('.mobile-nav').addEventListener('click', mobileNavigation);
+  moreMenu.addEventListener('click', mobileNavigation);
   get('quick-add').addEventListener('click', () => openExam());
   get('retry-lock').addEventListener('click', () => checkWriteLock(true));
   get('exam-retry-lock').addEventListener('click', () => checkWriteLock(true));
   get('exam-draft').addEventListener('click', () => exportDraft(form, 'exam'));
   get('exam-load-draft').addEventListener('click', () => get('exam-draft-file').click());
   get('exam-draft-file').addEventListener('change', restoreExamDraft);
-  examDialog.addEventListener('close', pwa.render);
+  examDialog.addEventListener('close', () => {
+    if (!examDialog.open) lastEntry = null;
+    pwa.render();
+  });
   confirmDialog.addEventListener('close', pwa.render);
   get('theme-toggle').addEventListener('click', () => setTheme(data().settings.theme === 'dark' ? 'light' : 'dark'));
   get('skip-main').addEventListener('click', event => { event.preventDefault(); main.focus(); });
-  ['exam-close', 'exam-cancel'].forEach(id => get(id).addEventListener('click', () => { examDialog.close(); pwa.render(); }));
+  // Include collapsed and disabled controls. A partially typed number can have an empty value.
+  function examSnapshot() {
+    return JSON.stringify([...get('exam-fields').querySelectorAll('[name]')].map(el =>
+      [el.name, el.value, el.validity.badInput]));
+  }
+  function examDirty() {
+    return examDialog.open && state.editBase.snapshot !== examSnapshot();
+  }
+  function requestExamClose() {
+    if (examSaving || confirmDialog.open || !examDialog.open) return;
+    if (!examDirty()) { examDialog.close(); return; }
+    const original = state.editBase;
+    ask('放弃未保存的修改？', '这场考试的修改尚未保存。继续编辑可保留全部输入。', '放弃修改', () => {
+      if (examDialog.open && original === state.editBase) examDialog.close();
+    }, '继续编辑');
+  }
+  ['exam-close', 'exam-cancel'].forEach(id => get(id).addEventListener('click', requestExamClose));
+  examDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!composing) requestExamClose();
+  });
   form.addEventListener('input', previewTotal);
+  form.addEventListener('change', previewTotal);
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!canEdit() || get('exam-save').disabled) return;
+    if (!canEdit() || composing || get('exam-save').disabled) return;
     get('exam-save').disabled = true;
     examSaving = true;
     try {
+      const submitted = examSnapshot();
       const exam = model.cleanExam(readExam());
       const base = state.editing;
       const { existing, version, generation } = state.editBase;
+      const savedVersion = model.id();
       await mutate(current => {
         if (existing) ensureCurrent(current, base, version, generation);
         else if (current.generation !== generation || current.data.exams.some(item => item.id === exam.id)) throw new Error('当前数据已被替换。请重新打开新增表单。');
         const exams = existing ? current.data.exams.map(item => item.id === exam.id ? exam : item) : [...current.data.exams, exam];
-        return { ...current, data: { ...current.data, exams }, recordVersions: { ...current.recordVersions, [exam.id]: model.id() } };
+        return { ...current, data: { ...current.data, exams }, recordVersions: { ...current.recordVersions, [exam.id]: savedVersion } };
       }, { changeData: true, quiet: true, message: '考试记录已保存。可在设置中导出独立 JSON 备份。' });
-      if (state.editing === base && examDialog.open) examDialog.close();
+      if (state.editing === base && examDialog.open) {
+        if (examSnapshot() === submitted) examDialog.close();
+        else {
+          // A lock wait can outlast an edit. Keep any later changes in the open form.
+          state.editing = exam;
+          state.editBase = { ...state.editBase, existing: true, snapshot: submitted, version: savedVersion };
+          get('form-error').textContent = '提交时的内容已保存，之后的修改尚未保存。';
+        }
+      }
     } catch (error) {
       const output = get('form-error');
       if (examDialog.open) { output.textContent = error.message; output.focus(); get('exam-draft').hidden = false; }
@@ -958,6 +1145,7 @@
     if (canEdit()) void savePlan(event.target);
   });
   window.addEventListener('hashchange', () => {
+    closeMore();
     const destination = location.hash;
     if (state.page === 'goals' && state.goalDirty && destination !== '#goals') {
       history.replaceState(history.state, '', '#goals');
@@ -970,7 +1158,7 @@
     render();
   });
   window.addEventListener('beforeunload', event => {
-    if (!state.goalDirty) return;
+    if (!state.goalDirty && !examDirty()) return;
     event.preventDefault();
     event.returnValue = '';
   });

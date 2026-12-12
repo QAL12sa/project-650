@@ -15,7 +15,7 @@ window.Project650Charts = (() => {
       canvas.height = Math.round(height * ratio);
       const ctx = canvas.getContext('2d');
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.font = '12px system-ui, sans-serif';
+      ctx.font = width <= 480 ? '13px system-ui, sans-serif' : '12px system-ui, sans-serif';
       draw(ctx, width, height, palette());
     };
     const observer = new ResizeObserver(drawFrame);
@@ -58,7 +58,9 @@ window.Project650Charts = (() => {
       const low = Math.max(rank && !isPercent ? 1 : 0, Math.floor((min - margin) / step) * step);
       const upper = Math.ceil((max + margin - low) / step) * step + low;
       const high = isPercent ? Math.min(100, upper) : upper;
-      const left = Math.max(37, ctx.measureText(format(high) + unit).width + 12);
+      const ticks = [];
+      for (let value = low; value <= high + step * .001; value += step) ticks.push(value);
+      const left = Math.max(37, ...ticks.map(v => ctx.measureText(format(v) + unit).width + 12));
       const right = width - 16, top = 16, bottom = height - 32;
       const x = i => dates.length === 1 ? (left + right) / 2 : left + (right - left) * i / (dates.length - 1);
       const y = v => top + (bottom - top) * (rank ? (v - low) / (high - low) : (high - v) / (high - low));
@@ -67,20 +69,31 @@ window.Project650Charts = (() => {
       ctx.strokeStyle = colors.grid;
       ctx.fillStyle = colors.muted;
       ctx.lineWidth = 1;
-      for (let value = low; value <= high + step * 0.001; value += step) {
+      for (const value of ticks) {
         const pos = y(value);
         ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
         ctx.fillText(format(value) + unit, left - 9, pos);
       }
       const acrossYears = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
       const label = i => acrossYears ? dates[i].replace(/-/g, '/') : dates[i].slice(5).replace('-', '/');
-      const labelWidth = Math.ceil(ctx.measureText(label(0)).width) + 10;
-      const stride = Math.max(1, Math.ceil((dates.length - 1) / Math.max(1, Math.floor((right - left) / Math.max(64, labelWidth)))));
+      // Reserve both endpoints before placing intermediate dates. Edge labels are not centered.
       const final = dates.length - 1;
-      for (let i = 0; i <= final; i += 1) {
-        if (i !== final && (i % stride !== 0 || (i > 0 && (x(final) - x(i)) < labelWidth))) continue;
-        ctx.textAlign = dates.length === 1 ? 'center' : i === 0 ? 'left' : i === final ? 'right' : 'center';
-        ctx.fillText(label(i), x(i), bottom + 20);
+      const textWidth = i => ctx.measureText(label(i)).width;
+      ctx.textAlign = final ? 'left' : 'center';
+      ctx.fillText(label(0), x(0), bottom + 20);
+      if (final) {
+        const lastStart = right - textWidth(final);
+        let occupied = left + textWidth(0);
+        ctx.textAlign = 'center';
+        for (let i = 1; i < final; i++) {
+          const half = textWidth(i) / 2;
+          if (x(i) - half < occupied + 14 || x(i) + half + 14 > lastStart) continue;
+          ctx.fillText(label(i), x(i), bottom + 20);
+          occupied = x(i) + half;
+        }
+        ctx.textAlign = 'right';
+        if (lastStart >= occupied + 5) ctx.fillText(label(final), right, bottom + 20);
+        else ctx.fillText(label(final), right, bottom + 20, Math.max(1, right - occupied - 5));
       }
       if (series.length === 1 && series[0].values.length > 1 && series[0].values.every(v => v !== null)) {
         const gradient = ctx.createLinearGradient(0, top, 0, bottom);

@@ -35,7 +35,7 @@
       <div class="nav-label">工作区</div>
       <a href="#settings" data-page="settings"><span class="nav-icon icon-settings" aria-hidden="true"></span>设置中心</a>
     </nav>
-    <a class="sidebar-foot" href="#settings"><div class="local-mark" aria-hidden="true">◉</div><div><strong id="sidebar-backup">本地备份</strong><small id="sidebar-backup-time">尚无导出记录</small></div><span class="version">V0.3.1</span></a>
+    <a class="sidebar-foot" href="#settings"><div class="local-mark" aria-hidden="true">◉</div><div><strong id="sidebar-backup">本地备份</strong><small id="sidebar-backup-time">尚无导出记录</small></div><span class="version">V0.3.2 RC2</span></a>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -48,27 +48,42 @@
     <main id="main" tabindex="-1"><section class="card panel"><h1>正在启动 Project 650</h1><p>若页面一直无法打开，可进入<a class="text-button" href="./repair.html">程序修复页</a>。请勿清除网站数据，里面可能有你的成绩和备份。</p></section></main>
   </div>
   <nav class="mobile-nav" aria-label="手机导航">
-    <a href="#dashboard" data-page="dashboard" aria-label="首页概览"><i aria-hidden="true" class="nav-icon icon-dashboard"></i>概览</a>
-    <a href="#exams" data-page="exams" aria-label="考试管理"><i aria-hidden="true" class="nav-icon icon-exams"></i>考试</a>
-    <a href="#analysis" data-page="analysis" aria-label="成绩分析"><i aria-hidden="true" class="nav-icon icon-analysis"></i>分析</a>
-    <a href="#compare" data-page="compare" aria-label="历史对比"><i aria-hidden="true" class="nav-icon icon-compare"></i>对比</a>
-    <a href="#goals" data-page="goals" aria-label="目标管理"><i aria-hidden="true" class="nav-icon icon-target"></i>目标</a>
-    <a href="#archive" data-page="archive" aria-label="成长档案"><i aria-hidden="true" class="nav-icon icon-star">☆</i>档案</a>
-    <a href="#settings" data-page="settings" aria-label="设置中心"><i aria-hidden="true" class="nav-icon icon-settings"></i>设置</a>
+    <a href="#dashboard" data-page="dashboard" aria-label="首页概览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10H3Z M9 20v-7h6v7"/></svg>概览</a>
+    <a href="#exams" data-page="exams" aria-label="考试管理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9Z M9 11h6 M9 15h4"/></svg>考试</a>
+    <a href="#analysis" data-page="analysis" aria-label="成绩分析"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18 M7 16v-4 M12 16V8 M17 16V4"/></svg>分析</a>
+    <a href="#goals" data-page="goals" aria-label="目标管理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 10a9 9 0 1 1-6.7-6.7 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M20.5 7h-4V3"/></svg>目标</a>
+    <button id="more-toggle" type="button" aria-controls="more-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>更多</button>
   </nav>
+  <dialog id="more-menu" aria-labelledby="more-title">
+    <div class="dialog-head"><h2 id="more-title" tabindex="-1" autofocus>更多</h2><button class="button icon-button" id="more-close" type="button" aria-label="关闭更多菜单">×</button></div>
+    <nav aria-label="更多页面">
+    <a href="#compare" data-page="compare" aria-label="历史对比"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4 M21 17H4l4 4"/></svg>历史对比</a>
+    <a href="#archive" data-page="archive" aria-label="成长档案"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4Z M9 8h6 M9 12h4"/></svg>成长档案</a>
+    <a href="#settings" data-page="settings" aria-label="设置中心"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16 M9 3.5v5 M15 9.5v5 M9 15.5v5"/></svg>设置中心</a>
+    </nav>
+  </dialog>
+
   <dialog id="detail-drawer" aria-labelledby="detail-title">
-    <div class="dialog-head"><div><h2 id="detail-title">考试详情</h2><p id="detail-sub"></p></div><form method="dialog"><button class="button icon-button" aria-label="关闭考试详情">×</button></form></div>
+    <div class="dialog-head"><div><h2 id="detail-title" tabindex="-1" autofocus>考试详情</h2><p id="detail-sub"></p></div><form method="dialog"><button class="button icon-button" aria-label="关闭考试详情">×</button></form></div>
     <div id="detail-content" class="dialog-body"></div>
     <div id="detail-actions" class="dialog-foot"></div>
   </dialog>
   <dialog id="exam-dialog" aria-labelledby="exam-dialog-title">
-    <form id="exam-form">
-      <div class="dialog-head"><div><h2 id="exam-dialog-title">新增考试</h2><p>考试名称和日期为必填项。</p></div><button class="button icon-button" id="exam-close" type="button" aria-label="关闭">×</button></div>
-      <div class="dialog-body" id="exam-fields"></div>
-      <div class="exam-recovery">
-        <p id="exam-lock-status" class="form-note" role="status"></p>
-        <div class="actions"><button class="button" id="exam-retry-lock" type="button" hidden>重新检测写入权限</button><button class="button" id="exam-draft" type="button">导出草稿</button><button class="button" id="exam-load-draft" type="button">载入草稿</button></div>
-        <input type="file" id="exam-draft-file" accept=".json,application/json" hidden>
+    <form id="exam-form" tabindex="-1">
+      <div class="dialog-head"><div><h2 id="exam-dialog-title" tabindex="-1">新增考试</h2><p>考试名称和日期为必填项。</p></div><button class="button icon-button" id="exam-close" type="button" aria-label="关闭">×</button></div>
+      <div class="exam-scroll">
+        <div class="dialog-body" id="exam-fields"></div>
+        <div class="exam-recovery">
+          <p id="exam-lock-status" class="form-note" role="status"></p>
+          <div class="actions"><button class="button" id="exam-retry-lock" type="button" hidden>重新检测写入权限</button><button class="button" id="exam-draft" type="button">导出草稿</button><button class="button" id="exam-load-draft" type="button">载入草稿</button></div>
+          <input type="file" id="exam-draft-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div id="entry-tools" role="group" aria-label="连续录入">
+        <button type="button" class="button quiet" id="entry-prev">上一项</button>
+        <button type="button" class="button quiet" id="entry-next">下一项</button>
+        <span class="entry-summary"><span id="entry-label"></span><strong id="entry-total" aria-live="polite"></strong></span>
+        <button type="button" class="button quiet" id="entry-done">完成</button>
       </div>
       <div class="dialog-foot"><span id="exam-preview" class="live-total" aria-live="polite"></span><div><button class="button" id="exam-cancel" type="button">取消</button><button class="button primary" id="exam-save" type="submit">保存考试</button></div></div>
     </form>

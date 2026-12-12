@@ -2,13 +2,13 @@
 
 // The release script replaces this inventory with SHA-256 digests of the exact program files.
 const inventory = /* release:start */ {
-  "index.html": "841baaddd49f8b74ec5bce271a863cb3cbc3f511aa3d6b1af93a7f2b01f2848a",
-  "styles.css": "659a11df583772f3ac35b5dcbc76534b6ebdd131ebe74d8f61406cdb750b7b3c",
+  "index.html": "b9f792b0f051eb920154754346dbbd989b7887831d24c68fe2eb8441976de429",
+  "styles.css": "a006633827fab3aad303ea895114cf316f99b52c6f78af245f73162b90c2440e",
   "model.js": "cb1c01b5d6e82cf452f2894824dbf892d1eca34b45238158db41a8fd980466cd",
   "insights.js": "5e209cf032c471d9c7f373c8a779a4eea73bf0060e69585154904fa54f2478bf",
-  "charts.js": "4e1fe6344425547df1c7647b17693b6544c3aae3118884090ad4b2ee65e1cea9",
-  "pwa.js": "92f97bd87491f5d80b47186009a143d9be0f702f827c21a0e81246a3b8de7cc0",
-  "app.js": "1b077de7a113af83570e3a3b2a97012d7b7f0db744a7538ad0d939a7dc003895",
+  "charts.js": "9ebd69677fa8dcb7301e5befc269d343780310b18de0966e88d373b973504fd1",
+  "pwa.js": "d610d9f9160070a77e35fd677108389e11f7b68b8a50e358a4a6d5caea457d3f",
+  "app.js": "0b55f5056b79a9716465b528f11424074730a2af2e8cf4b87d5caf6e8db88c56",
   "manifest.webmanifest": "0019275b0cc708ff5ae5e06d0b1169400dd97a39215989daa7c159a83fa25e13",
   "icons/brand-192.png": "acb32204e3e2b53456ce417eb1ef44885128f7a920bb68c42eab98327b8a9bec",
   "icons/brand-512.png": "d5509321c120fe3a90961de3ad8ffeeb1f94f3ed6e80b037cbca5afe6457ea71",
@@ -18,7 +18,7 @@ const inventory = /* release:start */ {
   "repair.html": "087c4babb214ebf1af1b8be966526547c83c52258d7a2e8ad3137fad55151313",
   "repair.js": "47d6711a4dc23b2638d69562a99e532b92418d199ade6caea05c497e0b88dcc2"
 } /* release:end */;
-const releaseId = /* id:start */ '5abf11ae368645e4a2d0178a' /* id:end */;
+const releaseId = /* id:start */ '7b13efdf5704808b3d92556d' /* id:end */;
 const entries = new Map(Object.entries(inventory).map(([path, hash]) => [new URL(path, self.registration.scope).href, hash]));
 const prefix = `project650.shell:${self.registration.scope}:`;
 const cacheName = prefix + releaseId;

@@ -134,19 +134,49 @@
     register().catch(() => { status = '离线程序未能准备，请联网后在此重试。'; render(); });
   }
 
-  if (appleMobile && window.visualViewport) {
+  // Use the visible rectangle, including Safari's pan above an open keyboard.
+  if (window.visualViewport) {
     const viewport = window.visualViewport;
+    const root = document.documentElement;
+    let frame;
+    let blurTimer;
+    const tools = get('entry-tools');
+    function updateViewport() {
+      const field = document.activeElement;
+      const editing = field?.matches('textarea, input[type=text], input[type=number], input:not([type])');
+      const toolbarFocused = tools.contains(field) && root.classList.contains('keyboard-open');
+      const inset = (editing || toolbarFocused) && Math.abs(viewport.scale - 1) < .02 ? Math.max(0, innerHeight - viewport.height) : 0;
+      root.classList.toggle('keyboard-open', inset > 90);
+      root.classList.toggle('short-keyboard', inset > 90 && viewport.height < 280);
+      root.style.setProperty('--keyboard-inset', inset + 'px');
+      root.style.setProperty('--visible-height', viewport.height + 'px');
+      root.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+      if (!editing || inset <= 90) return;
+      const area = field.closest('.exam-scroll');
+      const bounds = area?.getBoundingClientRect();
+      const top = Math.max(bounds?.top ?? 0, viewport.offsetTop) + 6;
+      const bottom = Math.min(bounds?.bottom ?? Infinity, viewport.offsetTop + viewport.height) - 6;
+      const rect = field.getBoundingClientRect();
+      // A tall textarea owns its inner scroll. Avoid pulling its top edge back on every viewport scroll.
+      if (field.matches('textarea') && rect.height > bottom - top && rect.top <= top && rect.bottom >= bottom) return;
+      const offset = rect.top < top || rect.height > bottom - top ? rect.top - top : Math.max(0, rect.bottom - bottom);
+      if (Math.abs(offset) < 1) return;
+      if (area) area.scrollTop += offset;
+      else window.scrollBy(0, offset);
+    }
     const resize = () => {
-      const editing = document.activeElement?.matches('textarea, input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"])');
-      const inset = editing && viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
-      document.documentElement.classList.toggle('keyboard-open', inset > 100);
-      document.documentElement.style.setProperty('--keyboard-inset', `${inset}px`);
-      document.documentElement.style.setProperty('--visible-height', `${viewport.height}px`);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updateViewport);
     };
     viewport.addEventListener('resize', resize);
     viewport.addEventListener('scroll', resize);
-    document.addEventListener('focusin', resize);
-    document.addEventListener('focusout', () => requestAnimationFrame(resize));
+    document.addEventListener('focusin', () => { clearTimeout(blurTimer); resize(); });
+    document.addEventListener('focusout', () => {
+      // Keep the toolbar mounted across the short blur between a touch and its click.
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(resize, 150);
+    });
+    resize();
   }
   window.Project650Pwa = { appleMobile, render, guard: callback => { updateGuard = callback; render(); } };
 })();
